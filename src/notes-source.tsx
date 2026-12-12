@@ -1,0 +1,256 @@
+import type {
+  Environment,
+  NoteQueryResult,
+  NoteQueryResultExtraInfo,
+  NoteSearchHighlights,
+  TelescopeAction,
+  TelescopeContext,
+  TelescopeModifierKey,
+  TelescopeResult,
+  TelescopeSourceItem
+} from '@inkdropapp/types'
+import { TelescopeSource, logger } from 'inkdrop'
+
+import { BookIcon, NoteIcon, NoteSearchIcon } from './components/icons'
+import { type BodyMatch, openNote, openNoteInNewWindow } from './open-note'
+import { formatRelativeTime, snippetAround, toMatchRanges } from './text'
+
+export const SOURCE_ID = 'notes'
+const CONFIG_NAMESPACE = 'telescope-notes'
+const ITEM_ID_PREFIX = `${SOURCE_ID}:`
+
+type Note = Extract<NoteQueryResult, { includeDocs: true }>['rows'][number]['doc']
+type Row = { doc: Note; extra?: NoteQueryResultExtraInfo }
+
+interface BookState {
+  _id: string
+  name: string
+  parentBookId?: string | null
+}
+type BookHash = Record<string, BookState | undefined>
+
+/** The slices of the app state this source reads. */
+interface AppState {
+  books?: { hash?: BookHash }
+  /** Internal Telescope state; not part of the documented plugin API. */
+  telescope?: { scopedSourceId?: string | null }
+}
+
+// The enum in @inkdropapp/types has no runtime value to import, so use its string values.
+const CMD_OR_CTRL = 'cmd-or-ctrl' as TelescopeModifierKey
+const SHIFT = 'shift' as TelescopeModifierKey
+
+const OPEN_ACTIONS: TelescopeAction[] = [
+  { type: 'open', label: 'Open Note' },
+  { type: 'open-new-window', label: 'Open in New Window', modifierKeys: [CMD_OR_CTRL] }
+]
+const SEARCH_ACTIONS: TelescopeAction[] = [
+  ...OPEN_ACTIONS,
+  { type: 'show-in-note-list', label: 'Show All Results in Note List', modifierKeys: [SHIFT] }
+]
+
+/**
+ * A Telescope source that finds notes with Inkdrop's full-text search. The
+ * query is passed on as is, so Inkdrop's search syntax (`book:`, `tag:`,
+ * `status:`, `"phrases"`, `-exclude`, ...) works the same as in the note list.
+ *
+ * Scoped to this source (by its alias, or the `telescope-notes:show` command),
+ * it lists the search results in relevance order, with a snippet of where the
+ * body matched. An empty query lists recently updated notes instead.
+ *
+ * In the unscoped search, its results go through Telescope's own fuzzy
+ * filtering on the title, so only notes whose title matches show up next to
+ * commands, notebooks and tags.
+ */
+export class TelescopeSourceNotes extends TelescopeSource {
+  id = SOURCE_ID
+  name = 'Notes'
+  description = 'Search notes'
+  defaultAlias = 'n'
+
+  private readonly env: Environment
+  /** The query and first body matches of the last result, for `apply()`. */
+  private lastQuery = ''
+  private bodyMatches = new Map<string, BodyMatch>()
+  private warnedNoScopeState = false
+
+  constructor(env: Environment) {
+    super()
+    this.env = env
+  }
+
+  async getItems(context: TelescopeContext): Promise<TelescopeResult> {
+    const scoped = this.isScoped()
+    if (!scoped && !this.getConfig('includeInGlobalSearch', true)) return { options: [] }
+
+    const query = context.query.trim()
+    if (!query && !scoped) return { options: [] }
+
+    let rows: Row[]
+    try {
+      rows = await this.fetchRows(query, this.getConfig('maxResults', 30), context.workspaceId)
+    } catch (error) {
+      logger.error('[telescope-notes] Search failed:', query, error)
+      return { options: [] }
+    }
+    if (context.aborted) return { options: [] }
+
+    const books = this.getBooks()
+    const titleMatches = new Map<string, number[]>()
+    const bodyMatches = new Map<string, BodyMatch>()
+    const options = rows.map(({ doc, extra }) => {
+      const item = this.toItem(doc, extra?.fts, books, !!query)
+      if (extra?.fts) {
+        titleMatches.set(item.id, toMatchRanges(extra.fts.titleHighlights, item.label))
+        const match = toBodyMatch(doc.body, extra.fts)
+        if (match) bodyMatches.set(item.id, match)
+      }
+      return item
+    })
+
+    this.lastQuery = query
+    this.bodyMatches = bodyMatches
+
+    if (!scoped) return { options }
+    return {
+      options,
+      // Already ranked by the search; Telescope's fuzzy filter would drop notes that matched in the body only.
+      filter: false,
+      getMatch: item => titleMatches.get(item.id) ?? []
+    }
+  }
+
+  apply(item: TelescopeSourceItem, action: string): boolean {
+    if (!item.id.startsWith(ITEM_ID_PREFIX)) return true
+    const { env } = this
+    const noteId = item.id.slice(ITEM_ID_PREFIX.length)
+    const match = this.getConfig('jumpToMatch', true) ? this.bodyMatches.get(item.id) : undefined
+    const keyword = this.lastQuery
+
+    // Run after Telescope has closed and handed the focus back.
+    setTimeout(() => {
+      switch (action) {
+        case 'open':
+          openNote(env, noteId, match)
+          break
+        case 'open-new-window':
+          openNoteInNewWindow(env, noteId)
+          break
+        case 'show-in-note-list':
+          env.commands.dispatch(document.body, 'core:search-notes', { keyword })
+          break
+      }
+    }, 1)
+    return true
+  }
+
+  getIcon() {
+    return <NoteSearchIcon />
+  }
+
+  private async fetchRows(
+    query: string,
+    limit: number,
+    workspaceId: string | null
+  ): Promise<Row[]> {
+    const { localDB } = this.env
+    // Notes outside the workspace are dropped after fetching, so fetch more to fill the list.
+    const fetchLimit = workspaceId ? limit * 6 : limit
+
+    const result = query
+      ? await localDB.utils.search(query, { limit: fetchLimit, highlightMatches: true })
+      : await localDB.notes.all({
+          limit: fetchLimit,
+          sort: [{ updatedAt: 'desc' }],
+          pinnedFirst: false
+        })
+    if (!result.includeDocs) return []
+
+    let rows: Row[] = result.rows
+    if (workspaceId) {
+      const books = this.getBooks()
+      rows = rows.filter(({ doc }) => isInWorkspace(books, doc.bookId, workspaceId))
+    }
+    return rows.slice(0, limit)
+  }
+
+  private toItem(
+    note: Note,
+    fts: NoteSearchHighlights | undefined,
+    books: BookHash,
+    hasQuery: boolean
+  ): TelescopeSourceItem {
+    const firstBodyMatch = fts?.bodyHighlights[0]
+    const bookName = books[note.bookId]?.name
+    const title = note.title ?? ''
+
+    return {
+      id: ITEM_ID_PREFIX + note._id,
+      type: 'Note',
+      label: title.trim() ? title : 'Untitled',
+      detail: firstBodyMatch
+        ? snippetAround(note.body ?? '', firstBodyMatch)
+        : formatRelativeTime(note.updatedAt),
+      icon: () => <NoteIcon />,
+      accessoryView: bookName
+        ? () => (
+            <span className="telescope-notes-book">
+              <BookIcon />
+              {bookName}
+            </span>
+          )
+        : undefined,
+      source: this.id,
+      actions: hasQuery ? SEARCH_ACTIONS : OPEN_ACTIONS
+    }
+  }
+
+  private getBooks(): BookHash {
+    const { books } = this.env.store.getState() as AppState
+    return books?.hash ?? {}
+  }
+
+  /**
+   * Whether Telescope is scoped to this source.
+   */
+  private isScoped(): boolean {
+    const { telescope } = this.env.store.getState() as AppState
+    if (!telescope || !('scopedSourceId' in telescope)) {
+      if (!this.warnedNoScopeState) {
+        this.warnedNoScopeState = true
+        logger.warn(
+          '[telescope-notes] Cannot read the Telescope scope; treating every search as scoped to Notes.'
+        )
+      }
+      return true
+    }
+    return telescope.scopedSourceId === SOURCE_ID
+  }
+
+  private getConfig<T>(key: string, fallback: T): T {
+    return this.env.config.get<T | undefined>(`${CONFIG_NAMESPACE}.${key}`) ?? fallback
+  }
+}
+
+function toBodyMatch(body: string, fts: NoteSearchHighlights): BodyMatch | undefined {
+  const first = fts.bodyHighlights[0]
+  if (!first) return undefined
+  return {
+    line: first.line,
+    chStart: first.chStart,
+    chEnd: first.chEnd,
+    text: (body ?? '').slice(first.offStart, first.offEnd)
+  }
+}
+
+/** Whether the notebook is the workspace notebook or one of its descendants. */
+function isInWorkspace(hash: BookHash, bookId: string, workspaceId: string): boolean {
+  const seen = new Set<string>()
+  let id: string | null | undefined = bookId
+  while (id && !seen.has(id)) {
+    if (id === workspaceId) return true
+    seen.add(id)
+    id = hash[id]?.parentBookId
+  }
+  return false
+}

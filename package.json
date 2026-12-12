@@ -1,0 +1,68 @@
+{
+  "name": "telescope-notes",
+  "version": "0.0.0",
+  "description": "Full-text search for your notes in Telescope",
+  "keywords": [
+    "fts",
+    "full-text",
+    "notes",
+    "search",
+    "telescope"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/Keisir/inkdrop-telescope-notes",
+  "files": [
+    "keymaps",
+    "lib",
+    "menus",
+    "styles"
+  ],
+  "main": "./lib/index",
+  "scripts": {
+    "dev": "tsdown --watch",
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "prepublishOnly": "pnpm run lint && pnpm run build"
+  },
+  "devDependencies": {
+    "@inkdropapp/types": "^0.1.2",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "tsdown": "^0.23.1",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "inkdrop": "^6.4.0"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "configSchema": {
+    "maxResults": {
+      "title": "Maximum number of results",
+      "description": "How many notes to list when searching from the Notes source.",
+      "type": "integer",
+      "default": 30,
+      "minimum": 1,
+      "maximum": 200
+    },
+    "includeInGlobalSearch": {
+      "title": "Include notes in the global Telescope search",
+      "description": "When Telescope is not scoped to the Notes source, also list notes whose title matches the query, next to commands, notebooks and tags.",
+      "type": "boolean",
+      "default": true
+    },
+    "jumpToMatch": {
+      "title": "Jump to the first match",
+      "description": "After opening a note, select the first place in the body where the query matched.",
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "styleSheets": [
+    "telescope-notes.css"
+  ]
+}

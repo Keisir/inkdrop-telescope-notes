@@ -1,0 +1,15 @@
+.telescope-option-view.telescope-source-notes {
+  .telescope-notes-book {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    max-width: 14em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "menu": [
+    {
+      "label": "Navigate",
+      "submenu": [
+        {
+          "label": "Search Notes...",
+          "command": "telescope-notes:show"
+        }
+      ]
+    }
+  ]
+}
