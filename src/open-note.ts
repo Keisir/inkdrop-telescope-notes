@@ -12,6 +12,7 @@ export interface BodyMatch {
 
 interface AppState {
   editingNote?: { _id: string } | null
+  telescope?: { isOpen?: boolean }
 }
 
 const POLL_INTERVAL = 50
@@ -22,6 +23,11 @@ const POLL_TIMEOUT = 3000
  * so the restore does not undo it.
  */
 const SETTLE_DELAY = 150
+/**
+ * The user moved on: revealing the match now would take the focus away, and
+ * what they type next would replace the selected match in the note.
+ */
+const CANCEL_EVENTS = ['keydown', 'pointerdown'] as const
 
 let pendingTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -30,6 +36,7 @@ function cancelPendingReveal() {
     clearTimeout(pendingTimer)
     pendingTimer = null
   }
+  for (const type of CANCEL_EVENTS) window.removeEventListener(type, cancelPendingReveal, true)
 }
 
 /** Opens a note in edit mode and, when given a match, selects it once the note is shown. */
@@ -57,23 +64,34 @@ function getState(env: Environment): AppState {
 
 function revealMatchOnceOpen(env: Environment, noteId: string, match: BodyMatch) {
   const deadline = Date.now() + POLL_TIMEOUT
+  const isNoteOpen = () => getState(env).editingNote?._id === noteId
+
+  /** Runs `step` after `delay`, unless the user does something else in the meantime. */
+  const schedule = (step: () => void, delay: number) => {
+    pendingTimer = setTimeout(() => {
+      pendingTimer = null
+      // Telescope can be reopened from the menu, without a key press or click in the window.
+      if (getState(env).telescope?.isOpen) cancelPendingReveal()
+      else step()
+    }, delay)
+  }
 
   const poll = () => {
-    pendingTimer = null
-    if (getState(env).editingNote?._id === noteId && isShowingMatch(env, match)) {
-      pendingTimer = setTimeout(() => {
-        pendingTimer = null
-        if (getState(env).editingNote?._id === noteId) revealMatch(env, match)
+    if (isNoteOpen() && isShowingMatch(env, match)) {
+      schedule(() => {
+        cancelPendingReveal()
+        if (isNoteOpen()) revealMatch(env, match)
       }, SETTLE_DELAY)
     } else if (Date.now() < deadline) {
-      pendingTimer = setTimeout(poll, POLL_INTERVAL)
+      schedule(poll, POLL_INTERVAL)
     } else {
+      cancelPendingReveal()
       logger.debug('[telescope-notes] Gave up waiting for the note to open:', noteId)
-      if (getState(env).editingNote?._id === noteId) {
-        env.commands.dispatch(document.body, 'editor:focus')
-      }
+      if (isNoteOpen()) env.commands.dispatch(document.body, 'editor:focus')
     }
   }
+
+  for (const type of CANCEL_EVENTS) window.addEventListener(type, cancelPendingReveal, true)
   poll()
 }
 
