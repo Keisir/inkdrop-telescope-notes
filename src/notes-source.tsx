@@ -25,7 +25,6 @@ type Row = { doc: Note; extra?: NoteQueryResultExtraInfo }
 interface BookState {
   _id: string
   name: string
-  parentBookId?: string | null
 }
 type BookHash = Record<string, BookState | undefined>
 
@@ -179,24 +178,30 @@ export class TelescopeSourceNotes extends TelescopeSource {
     workspaceId: string | null
   ): Promise<Row[]> {
     const { localDB } = this.env
-    // Notes outside the workspace are dropped after fetching, so fetch more to fill the list.
-    const fetchLimit = workspaceId ? limit * 6 : limit
+    const find = (opts: { limit: number | false; includeDocs: boolean }) =>
+      query
+        ? localDB.utils.search(query, { ...opts, highlightMatches: true })
+        : localDB.notes.all({ ...opts, sort: [{ updatedAt: 'desc' }], pinnedFirst: false })
 
-    const result = query
-      ? await localDB.utils.search(query, { limit: fetchLimit, highlightMatches: true })
-      : await localDB.notes.all({
-          limit: fetchLimit,
-          sort: [{ updatedAt: 'desc' }],
-          pinnedFirst: false
-        })
-    if (!result.includeDocs) return []
-
-    let rows: Row[] = result.rows
-    if (workspaceId) {
-      const books = this.getBooks()
-      rows = rows.filter(({ doc }) => isInWorkspace(books, doc.bookId, workspaceId))
+    if (!workspaceId) {
+      const result = await find({ limit, includeDocs: true })
+      return result.includeDocs ? result.rows : []
     }
-    return rows.slice(0, limit)
+
+    // `search()` cannot be limited to a workspace, so get the ids of all matches, keep
+    // those in the workspace, and load only the notes that are listed.
+    const [result, workspaceNoteIds] = await Promise.all([
+      find({ limit: false, includeDocs: false }),
+      localDB.notes.findAllIdsInBook(workspaceId, { includeChildren: true })
+    ])
+    // A query without any search terms gives an empty result that claims to include docs.
+    if (result.includeDocs) return []
+
+    const inWorkspace = new Set(workspaceNoteIds)
+    const matches = result.rows.filter(({ id }) => inWorkspace.has(id)).slice(0, limit)
+    const extras = new Map(matches.map(({ id, extra }) => [id, extra]))
+    const docs = await localDB.notes.get(matches.map(({ id }) => id))
+    return docs.map(doc => ({ doc, extra: extras.get(doc._id) }))
   }
 
   private toItem(
@@ -270,16 +275,4 @@ function toBodyMatch(body: string, fts: NoteSearchHighlights): BodyMatch | undef
     chEnd: first.chEnd,
     text: (body ?? '').slice(first.offStart, first.offEnd)
   }
-}
-
-/** Whether the notebook is the workspace notebook or one of its descendants. */
-function isInWorkspace(hash: BookHash, bookId: string, workspaceId: string): boolean {
-  const seen = new Set<string>()
-  let id: string | null | undefined = bookId
-  while (id && !seen.has(id)) {
-    if (id === workspaceId) return true
-    seen.add(id)
-    id = hash[id]?.parentBookId
-  }
-  return false
 }
