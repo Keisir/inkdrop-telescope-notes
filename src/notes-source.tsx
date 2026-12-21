@@ -18,6 +18,8 @@ import { formatRelativeTime, snippetAround, toMatchRanges } from './text'
 export const SOURCE_ID = 'notes'
 const CONFIG_NAMESPACE = 'telescope-notes'
 const ITEM_ID_PREFIX = `${SOURCE_ID}:`
+/** Every listed note is loaded with its full text, on each search. */
+const MAX_RESULTS = 30
 
 type Note = Extract<NoteQueryResult, { includeDocs: true }>['rows'][number]['doc']
 type Row = { doc: Note; extra?: NoteQueryResultExtraInfo }
@@ -165,18 +167,14 @@ export class TelescopeSourceNotes extends TelescopeSource {
   private async runSearch({ query, scoped, workspaceId }: Search): Promise<Row[] | null> {
     if (!scoped && (!query || !this.getConfig('includeInGlobalSearch', true))) return null
     try {
-      return await this.fetchRows(query, this.getConfig('maxResults', 30), workspaceId)
+      return await this.fetchRows(query, workspaceId)
     } catch (error) {
       logger.error('[telescope-notes] Search failed:', query, error)
       return null
     }
   }
 
-  private async fetchRows(
-    query: string,
-    limit: number,
-    workspaceId: string | null
-  ): Promise<Row[]> {
+  private async fetchRows(query: string, workspaceId: string | null): Promise<Row[]> {
     const { localDB } = this.env
     const find = (opts: { limit: number | false; includeDocs: boolean }) =>
       query
@@ -184,7 +182,7 @@ export class TelescopeSourceNotes extends TelescopeSource {
         : localDB.notes.all({ ...opts, sort: [{ updatedAt: 'desc' }], pinnedFirst: false })
 
     if (!workspaceId) {
-      const result = await find({ limit, includeDocs: true })
+      const result = await find({ limit: MAX_RESULTS, includeDocs: true })
       return result.includeDocs ? result.rows : []
     }
 
@@ -198,7 +196,7 @@ export class TelescopeSourceNotes extends TelescopeSource {
     if (result.includeDocs) return []
 
     const inWorkspace = new Set(workspaceNoteIds)
-    const matches = result.rows.filter(({ id }) => inWorkspace.has(id)).slice(0, limit)
+    const matches = result.rows.filter(({ id }) => inWorkspace.has(id)).slice(0, MAX_RESULTS)
     const extras = new Map(matches.map(({ id, extra }) => [id, extra]))
     const docs = await localDB.notes.get(matches.map(({ id }) => id))
     return docs.map(doc => ({ doc, extra: extras.get(doc._id) }))

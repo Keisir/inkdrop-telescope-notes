@@ -34,7 +34,6 @@ When a workspace is open, `telescope-notes:show` searches the notes in that work
 
 | Setting                 | Default | Description                                                         |
 | ----------------------- | ------- | ------------------------------------------------------------------- |
-| `maxResults`            | `30`    | How many notes to list                                              |
 | `includeInGlobalSearch` | `true`  | List notes whose title matches in the unscoped Telescope search too |
 | `jumpToMatch`           | `true`  | Select the first match in the body after opening a note             |
 

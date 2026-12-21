@@ -41,14 +41,6 @@
   },
   "packageManager": "pnpm@12.26.0",
   "configSchema": {
-    "maxResults": {
-      "title": "Maximum number of results",
-      "description": "How many notes to list when searching from the Notes source.",
-      "type": "integer",
-      "default": 30,
-      "minimum": 1,
-      "maximum": 200
-    },
     "includeInGlobalSearch": {
       "title": "Include notes in the global Telescope search",
       "description": "When Telescope is not scoped to the Notes source, also list notes whose title matches the query, next to commands, notebooks and tags.",
