@@ -32,8 +32,18 @@ type BookHash = Record<string, BookState | undefined>
 /** The slices of the app state this source reads. */
 interface AppState {
   books?: { hash?: BookHash }
-  /** Internal Telescope state; not part of the documented plugin API. */
-  telescope?: { scopedSourceId?: string | null }
+  telescope?: {
+    query?: string
+    scopedSourceId?: string | null
+    scopedWorkspaceId?: string | null
+  }
+}
+
+/** What to list: the trimmed query, and where it applies. */
+interface Search {
+  query: string
+  scoped: boolean
+  workspaceId: string | null
 }
 
 // The enum in @inkdropapp/types has no runtime value to import, so use its string values.
@@ -80,21 +90,18 @@ export class TelescopeSourceNotes extends TelescopeSource {
   }
 
   async getItems(context: TelescopeContext): Promise<TelescopeResult> {
-    const scoped = this.isScoped()
-    if (!scoped && !this.getConfig('includeInGlobalSearch', true)) return { options: [] }
-
-    const query = context.query.trim()
-    if (!query && !scoped) return { options: [] }
-
-    let rows: Row[]
-    try {
-      rows = await this.fetchRows(query, this.getConfig('maxResults', 30), context.workspaceId)
-    } catch (error) {
-      logger.error('[telescope-notes] Search failed:', query, error)
-      return { options: [] }
+    let search = this.getSearch(context)
+    let rows = await this.runSearch(search)
+    for (;;) {
+      if (context.aborted) return { options: [] }
+      const latest = this.getSearch(context)
+      if (isSameSearch(search, latest)) break
+      search = latest
+      rows = await this.runSearch(search)
     }
-    if (context.aborted) return { options: [] }
+    if (!rows) return { options: [] }
 
+    const { query, scoped } = search
     const books = this.getBooks()
     const titleMatches = new Map<string, number[]>()
     const bodyMatches = new Map<string, BodyMatch>()
@@ -146,6 +153,24 @@ export class TelescopeSourceNotes extends TelescopeSource {
 
   getIcon() {
     return <NoteSearchIcon />
+  }
+
+  /** The current search, which may be newer than the one `context` was created for. */
+  private getSearch(context: TelescopeContext): Search {
+    const { telescope } = this.env.store.getState() as AppState
+    const { query = context.query, scopedWorkspaceId = context.workspaceId } = telescope ?? {}
+    return { query: query.trim(), scoped: this.isScoped(), workspaceId: scopedWorkspaceId }
+  }
+
+  /** The notes to list, or `null` when there is nothing to search for or the search failed. */
+  private async runSearch({ query, scoped, workspaceId }: Search): Promise<Row[] | null> {
+    if (!scoped && (!query || !this.getConfig('includeInGlobalSearch', true))) return null
+    try {
+      return await this.fetchRows(query, this.getConfig('maxResults', 30), workspaceId)
+    } catch (error) {
+      logger.error('[telescope-notes] Search failed:', query, error)
+      return null
+    }
   }
 
   private async fetchRows(
@@ -230,6 +255,10 @@ export class TelescopeSourceNotes extends TelescopeSource {
   private getConfig<T>(key: string, fallback: T): T {
     return this.env.config.get<T | undefined>(`${CONFIG_NAMESPACE}.${key}`) ?? fallback
   }
+}
+
+function isSameSearch(a: Search, b: Search): boolean {
+  return a.query === b.query && a.scoped === b.scoped && a.workspaceId === b.workspaceId
 }
 
 function toBodyMatch(body: string, fts: NoteSearchHighlights): BodyMatch | undefined {
