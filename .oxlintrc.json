@@ -17,6 +17,14 @@
         "varsIgnorePattern": "^_",
         "caughtErrorsIgnorePattern": "^_"
       }
+    ],
+    "no-restricted-globals": ["error", "process"],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": ["fs", "fs/promises", "path", "electron"],
+        "patterns": [{ "group": ["node:*"] }]
+      }
     ]
   },
   "ignorePatterns": ["lib/**", "node_modules/**"]

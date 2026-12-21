@@ -17,7 +17,8 @@
     "menus",
     "styles"
   ],
-  "main": "./lib/index",
+  "type": "module",
+  "main": "./lib/index.js",
   "scripts": {
     "dev": "tsdown --watch",
     "build": "tsdown",
@@ -28,8 +29,7 @@
     "prepublishOnly": "pnpm run lint && pnpm run build"
   },
   "devDependencies": {
-    "@inkdropapp/types": "^0.1.2",
-    "@types/node": "^26.6.5",
+    "@inkdropapp/types": "^0.3.0",
     "@types/react": "^19.3.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
@@ -37,7 +37,7 @@
     "typescript": "^7.0.2"
   },
   "engines": {
-    "inkdrop": "^6.4.0"
+    "inkdrop": "^6.5.0"
   },
   "packageManager": "pnpm@12.26.0",
   "configSchema": {
