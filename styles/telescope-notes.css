@@ -1,4 +1,10 @@
 .telescope-option-view.telescope-source-notes {
+  /* The app shrinks title and detail alike, so a long snippet would cut off even a short title. */
+  .telescope-option-label {
+    flex-shrink: 0;
+    max-width: calc(100% - 12em);
+  }
+
   .telescope-notes-book {
     display: inline-flex;
     align-items: center;
