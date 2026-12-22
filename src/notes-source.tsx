@@ -13,6 +13,7 @@ import { TelescopeSource, logger } from 'inkdrop'
 
 import { BookIcon, NoteIcon, NoteSearchIcon } from './components/icons'
 import { type BodyMatch, openNote, openNoteInNewWindow } from './open-note'
+import { limitToTitles } from './query'
 import { formatRelativeTime, snippetAround, toMatchRanges } from './text'
 
 export const SOURCE_ID = 'notes'
@@ -40,8 +41,9 @@ interface AppState {
   }
 }
 
-/** What to list: the trimmed query, and where it applies. */
+/** What to list: the query to run, and where it applies. */
 interface Search {
+  /** Trimmed, and limited to titles when `searchTitlesOnly` is on. */
   query: string
   scoped: boolean
   workspaceId: string | null
@@ -72,6 +74,9 @@ const SEARCH_ACTIONS: TelescopeAction[] = [
  * In the unscoped search, its results go through Telescope's own fuzzy
  * filtering on the title, so only notes whose title matches show up next to
  * commands, notebooks and tags.
+ *
+ * With `searchTitlesOnly` on, the search terms only match note titles, also in
+ * the note list that "Show All Results in Note List" opens.
  */
 export class TelescopeSourceNotes extends TelescopeSource {
   id = SOURCE_ID
@@ -160,7 +165,12 @@ export class TelescopeSourceNotes extends TelescopeSource {
   private getSearch(context: TelescopeContext): Search {
     const { telescope } = this.env.store.getState() as AppState
     const { query = context.query, scopedWorkspaceId = context.workspaceId } = telescope ?? {}
-    return { query: query.trim(), scoped: this.isScoped(), workspaceId: scopedWorkspaceId }
+    const trimmed = query.trim()
+    return {
+      query: this.getConfig('searchTitlesOnly', false) ? limitToTitles(trimmed) : trimmed,
+      scoped: this.isScoped(),
+      workspaceId: scopedWorkspaceId
+    }
   }
 
   /** The notes to list, or `null` when there is nothing to search for or the search failed. */

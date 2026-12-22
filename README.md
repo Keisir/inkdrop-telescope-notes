@@ -4,7 +4,7 @@ A [Telescope](https://docs.inkdrop.app/reference/fuzzy-finder-telescope) source 
 
 ## Features
 
-- Full-text search over titles, bodies and tags, ranked by relevance
+- Full-text search over titles, bodies and tags, ranked by relevance, or over titles only
 - Supports Inkdrop's [search syntax](https://docs.inkdrop.app/reference/search-and-filter-notes): `book:`, `tag:`, `status:`, `title:`, `body:`, `"text with spaces"` and `-` to exclude
 - Each result shows the matched part of the body, its notebook, and highlights the matched title
 - Opens the note with the first match selected
@@ -32,10 +32,13 @@ When a workspace is open, `telescope-notes:show` searches the notes in that work
 
 ## Settings
 
-| Setting                 | Default | Description                                                         |
-| ----------------------- | ------- | ------------------------------------------------------------------- |
-| `includeInGlobalSearch` | `true`  | List notes whose title matches in the unscoped Telescope search too |
-| `jumpToMatch`           | `true`  | Select the first match in the body after opening a note             |
+| Setting                 | Default | Description                                                                                                                             |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `searchTitlesOnly`      | `false` | Match search words against note titles only, not against bodies or tag names. Qualifiers such as `book:`, `tag:` and `body:` still work |
+| `includeInGlobalSearch` | `true`  | List notes whose title matches in the unscoped Telescope search too                                                                     |
+| `jumpToMatch`           | `true`  | Select the first match in the body after opening a note                                                                                 |
+
+With `searchTitlesOnly` on, each search word gets its own `title:` qualifier: `react -hooks "state management"` runs as `title:react -title:hooks title:"state management"`. `Shift` + `Enter` opens the note list with that query, so it searches titles too. Unless the query has a `body:` term, results show when the note was last updated instead of a snippet of the body, and the note opens without selecting a match.
 
 ## Contributing
 
