@@ -25,6 +25,11 @@ const MAX_RESULTS = 30
 type Note = Extract<NoteQueryResult, { includeDocs: true }>['rows'][number]['doc']
 type Row = { doc: Note; extra?: NoteQueryResultExtraInfo }
 
+interface NoteStatusIconProps {
+  status: Note['status']
+  inline?: boolean
+}
+
 interface BookState {
   _id: string
   name: string
@@ -229,7 +234,7 @@ export class TelescopeSourceNotes extends TelescopeSource {
       detail: firstBodyMatch
         ? snippetAround(note.body ?? '', firstBodyMatch)
         : formatRelativeTime(note.updatedAt),
-      icon: () => <NoteIcon />,
+      icon: this.getNoteIcon(note.status),
       accessoryView: bookName
         ? () => (
             <span className="telescope-notes-book">
@@ -241,6 +246,13 @@ export class TelescopeSourceNotes extends TelescopeSource {
       source: this.id,
       actions: hasQuery ? SEARCH_ACTIONS : OPEN_ACTIONS
     }
+  }
+
+  /** The note list's icon for the status, or the plain note icon for notes without a status. */
+  private getNoteIcon(status: Note['status']) {
+    const StatusIcon = this.env.components.getComponentClass<NoteStatusIconProps>('NoteStatusIcon')
+    if (!StatusIcon || !status || status === 'none') return () => <NoteIcon />
+    return () => <StatusIcon status={status} inline={false} />
   }
 
   private getBooks(): BookHash {

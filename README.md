@@ -7,6 +7,7 @@ A [Telescope](https://docs.inkdrop.app/reference/fuzzy-finder-telescope) source 
 - Full-text search over titles, bodies and tags, ranked by relevance, or over titles only
 - Supports Inkdrop's [search syntax](https://docs.inkdrop.app/reference/search-and-filter-notes): `book:`, `tag:`, `status:`, `title:`, `body:`, `"text with spaces"` and `-` to exclude
 - Each result shows the matched part of the body, its notebook, and highlights the matched title
+- Notes with a status (Active, On hold, Completed, Dropped) show the same status icon as in the note list
 - Opens the note with the first match selected
 - An empty query lists recently updated notes
 - Notes whose title matches also show up in the regular (unscoped) Telescope search; this can be turned off
