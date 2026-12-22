@@ -7,6 +7,7 @@ pnpm install
 pnpm dev        # build into lib/ and rebuild on change
 pnpm build      # one-off production build
 pnpm typecheck
+pnpm test       # vitest
 pnpm lint       # oxlint
 pnpm format     # oxfmt; pnpm format:check only reports
 ```

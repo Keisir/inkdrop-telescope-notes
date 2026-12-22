@@ -26,6 +26,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "test": "vitest run",
     "prepublishOnly": "pnpm run lint && pnpm run build"
   },
   "devDependencies": {
@@ -34,7 +35,8 @@
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "tsdown": "^0.23.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "inkdrop": "^6.5.0"
