@@ -18,7 +18,7 @@ and start Inkdrop.
 ## Releasing
 
 ```sh
-pnpm version <patch|minor|major>  # bump, commit and tag
-ipm publish                       # builds via prepublishOnly, then publishes
+pnpm version <patch|minor|major> --message "prepare v%s release"  # bump, commit and tag
+ipm publish                                                       # builds via prepublishOnly, then publishes
 git push --follow-tags
 ```
