@@ -30,7 +30,7 @@
     "prepublishOnly": "pnpm run lint && pnpm run build"
   },
   "devDependencies": {
-    "@inkdropapp/types": "^0.3.0",
+    "@inkdropapp/types": "^0.3.1",
     "@types/react": "^19.3.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",

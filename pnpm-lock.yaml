@@ -186,8 +186,8 @@ importers:
   .:
     devDependencies:
       '@inkdropapp/types':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.3.1
+        version: 0.3.1
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.3
@@ -227,8 +227,8 @@ packages:
   '@codemirror/view@6.44.2':
     resolution: {integrity: sha512-7yxTh7+iCbxIV9QCJAVlkYjWV/TCHD0zmLIaIR3NOb47YpCWwVUuFUnHwkRC3z+8cXNgeJzrCy4QtlR3fVt5kg==}
 
-  '@inkdropapp/types@0.3.0':
-    resolution: {integrity: sha512-JiYHjsTWiBTsC54u1/eTCYHywprAmIpMy6wumV43YzZM1qn2+y59FoSEqG1MFDP/YZUlHlXhXGfVOYxz2B3whA==}
+  '@inkdropapp/types@0.3.1':
+    resolution: {integrity: sha512-UvUH2ittImIsSJErO42rI7ZrFmB9UaDVvFgvWCb1u9ylnCUglibawVIObXFiSg9JAsFS1c64L4GAo42Ncmt3Xw==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1387,7 +1387,7 @@ snapshots:
       style-mod: 4.1.5
       w3c-keyname: 2.2.8
 
-  '@inkdropapp/types@0.3.0':
+  '@inkdropapp/types@0.3.1':
     dependencies:
       '@codemirror/commands': 6.11.2
       '@codemirror/language': 6.13.1

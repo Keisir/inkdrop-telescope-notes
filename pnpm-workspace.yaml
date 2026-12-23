@@ -1,2 +1,2 @@
 minimumReleaseAgeExclude:
-  - '@inkdropapp/types@0.3.0'
+  - '@inkdropapp/types@0.3.1'

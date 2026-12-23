@@ -3,6 +3,7 @@ import type {
   NoteQueryResult,
   NoteQueryResultExtraInfo,
   NoteSearchHighlights,
+  NoteStatusIconProps,
   TelescopeAction,
   TelescopeContext,
   TelescopeModifierKey,
@@ -24,11 +25,6 @@ const MAX_RESULTS = 30
 
 type Note = Extract<NoteQueryResult, { includeDocs: true }>['rows'][number]['doc']
 type Row = { doc: Note; extra?: NoteQueryResultExtraInfo }
-
-interface NoteStatusIconProps {
-  status: Note['status']
-  inline?: boolean
-}
 
 interface BookState {
   _id: string
